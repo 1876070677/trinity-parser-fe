@@ -1,8 +1,9 @@
-import { useState, type ComponentType } from 'react';
+import { Suspense, useState, type ComponentType } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { BookOpen, FolderOpen, LogOut, Menu, Users, X, type LucideProps } from 'lucide-react';
 
 import ChatWidget from '@/components/chat/ChatWidget';
+import PageLoading from '@/components/PageLoading';
 import { useLogout, useUserInfo } from '@/reactQuery/userQuery';
 
 const NAV_ITEMS: { to: string; label: string; icon: ComponentType<LucideProps> }[] = [
@@ -103,7 +104,10 @@ function MainLayout() {
       </header>
 
       <main className="flex-1 flex flex-col min-h-0">
-        <Outlet />
+        {/* 페이지 코드를 받는 동안 헤더·채팅은 그대로 두고 본문만 로딩으로 바꾼다. */}
+        <Suspense fallback={<PageLoading />}>
+          <Outlet />
+        </Suspense>
       </main>
 
       <ChatWidget />

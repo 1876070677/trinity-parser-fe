@@ -2,6 +2,7 @@ import { useState, type ComponentType } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { BookOpen, FolderOpen, LogOut, Menu, Users, X, type LucideProps } from 'lucide-react';
 
+import ChatWidget from '@/components/chat/ChatWidget';
 import { useLogout, useUserInfo } from '@/reactQuery/userQuery';
 
 const NAV_ITEMS: { to: string; label: string; icon: ComponentType<LucideProps> }[] = [
@@ -104,6 +105,8 @@ function MainLayout() {
       <main className="flex-1 flex flex-col min-h-0">
         <Outlet />
       </main>
+
+      <ChatWidget />
     </div>
   );
 }

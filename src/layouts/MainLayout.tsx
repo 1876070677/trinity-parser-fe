@@ -1,8 +1,9 @@
 import { Suspense, useState, type ComponentType } from 'react';
-import { Outlet, NavLink, useNavigate } from 'react-router-dom';
+import { Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { BookOpen, FolderOpen, LogOut, Menu, Users, X, type LucideProps } from 'lucide-react';
 
 import ChatWidget from '@/components/chat/ChatWidget';
+import PageErrorBoundary from '@/components/PageErrorBoundary';
 import PageLoading from '@/components/PageLoading';
 import { useLogout, useUserInfo } from '@/reactQuery/userQuery';
 
@@ -17,6 +18,7 @@ const activeClass = (isActive: boolean) =>
 
 function MainLayout() {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
 
   // state.
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -104,10 +106,13 @@ function MainLayout() {
       </header>
 
       <main className="flex-1 flex flex-col min-h-0">
-        {/* 페이지 코드를 받는 동안 헤더·채팅은 그대로 두고 본문만 로딩으로 바꾼다. */}
-        <Suspense fallback={<PageLoading />}>
-          <Outlet />
-        </Suspense>
+        {/* 페이지 코드를 받는 동안 헤더·채팅은 그대로 두고 본문만 로딩으로 바꾼다.
+            불러오기에 실패하면 본문만 안내 화면으로 바꾸고, 다른 페이지로 이동하면(key) 다시 시도한다. */}
+        <PageErrorBoundary key={pathname}>
+          <Suspense fallback={<PageLoading />}>
+            <Outlet />
+          </Suspense>
+        </PageErrorBoundary>
       </main>
 
       <ChatWidget />

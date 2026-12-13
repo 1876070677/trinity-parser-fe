@@ -214,10 +214,13 @@ export const useChatStore = create<ChatState & ChatActions>()((set, get) => {
       }
       // 너무 오래 끊겨 있었다. 수천 개를 이어 붙이기보다 최신부터 다시 보여준다.
       await loadLatest(s, { reset: true });
-    } catch (e) {
+    } catch {
       if (socket !== s) return;
-      // 기준 메시지가 보관 기간(7일)이 지나 정리됐거나 잘못된 id → 비우고 최신부터.
-      if (isAnchorNotFound(e)) await loadLatest(s, { reset: true });
+      // 어떤 이유로 실패하든 빠진 구간을 그대로 두지 않고 비운 뒤 최신부터 다시 불러온다.
+      // - ANCHOR_NOT_FOUND: 기준 메시지가 보관 기간(7일)이 지나 정리됐거나 잘못된 id
+      // - 응답 시간 초과·도중에 다시 끊김: 그사이 실시간 메시지가 뒤에 붙으면 다음 재연결 때
+      //   그 메시지 이후만 채우게 되어, 놓친 구간이 영영 비게 된다.
+      await loadLatest(s, { reset: true });
     }
   };
 
@@ -350,6 +353,12 @@ export const useChatStore = create<ChatState & ChatActions>()((set, get) => {
       try {
         const { data, meta } = await request(s, 'history', { cursor: nextCursor, limit: HISTORY_LIMIT });
         if (socket !== s) return;
+        // 기다리는 동안 목록이 정리됐거나(채팅창 닫힘) 처음부터 다시 불러왔다면 커서가 바뀌어 있다.
+        // 이 응답을 붙이면 최근 메시지와 이어지지 않는 오래된 페이지가 끼어들므로 버린다.
+        if (get().nextCursor !== nextCursor) {
+          set({ isLoadingHistory: false });
+          return;
+        }
         set((state) => ({
           messages: mergeMessages(state.messages, data.map(toChatMessage)),
           hasNextPage: meta.hasNextPage,

@@ -39,6 +39,10 @@ type Row =
       isLastInGroup: boolean;
     };
 
+/** 이전 마지막 키가 여전히 목록에 있을 때만 "뒤에 붙은 것"이다. (삭제·정리와 구분) */
+const isAppendedAfter = (rows: Row[], prevKey: string | undefined, key: string | undefined) =>
+  !!prevKey && key !== prevKey && rows.some((row) => row.key === prevKey);
+
 function Avatar() {
   return (
     <div className="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 shadow-2xs bg-white text-gray-700 border border-gray-200/60">
@@ -209,20 +213,37 @@ function ChatMessageList({
 
   // 아래에 새 메시지가 붙었을 때: 맨 아래를 보고 있으면 followOnAppend 가 처리한다.
   // 위로 올려 보던 중이라면, 내가 보낸 것은 내려가 보여주고 남의 것은 안내 버튼만 띄운다.
+  // 서버 확인 전/실패한 내 메시지(pending)는 항상 맨 아래에 붙어 있어, 새 서버 메시지는 그 위에 끼어든다.
+  // 그래서 "마지막 행"과 "마지막 서버 메시지"를 따로 지켜본다.
   const lastKey = rows[rows.length - 1]?.key;
+  const lastConfirmed = useMemo(() => {
+    for (let i = rows.length - 1; i >= 0; i--) {
+      const row = rows[i];
+      if (row.kind === 'message' && !row.message.status) return row;
+    }
+    return undefined;
+  }, [rows]);
+  const lastConfirmedKey = lastConfirmed?.key;
+
+  // 내가 방금 보낸(또는 재전송한) 메시지가 맨 아래에 붙었다 → 내려가서 보여준다.
   const prevLastKeyRef = useRef(lastKey);
   useEffect(() => {
     const prevLastKey = prevLastKeyRef.current;
     prevLastKeyRef.current = lastKey;
-    if (!isPositioned || !prevLastKey || lastKey === prevLastKey) return;
-    // 마지막이 바뀌었어도 기존 마지막이 아직 목록에 있어야 "뒤에 붙은 것"이다. (삭제·정리와 구분)
-    if (!rows.some((row) => row.key === prevLastKey)) return;
-    if (virtualizer.isAtEnd()) return;
-
+    if (!isPositioned || !isAppendedAfter(rows, prevLastKey, lastKey) || virtualizer.isAtEnd()) return;
     const last = rows[rows.length - 1];
-    if (last.kind === 'message' && last.message.isMine) virtualizer.scrollToEnd();
-    else setHasNewBelow(true);
+    if (last.kind === 'message' && last.message.status === 'sending') virtualizer.scrollToEnd();
   }, [lastKey, rows, isPositioned, virtualizer]);
+
+  // 서버 메시지가 새로 붙었다 → 내 것이면 내려가고, 남의 것이면 안내 버튼.
+  const prevLastConfirmedKeyRef = useRef(lastConfirmedKey);
+  useEffect(() => {
+    const prevKey = prevLastConfirmedKeyRef.current;
+    prevLastConfirmedKeyRef.current = lastConfirmedKey;
+    if (!isPositioned || !lastConfirmed || !isAppendedAfter(rows, prevKey, lastConfirmedKey) || virtualizer.isAtEnd()) return;
+    if (lastConfirmed.message.isMine) virtualizer.scrollToEnd();
+    else setHasNewBelow(true);
+  }, [lastConfirmedKey, lastConfirmed, rows, isPositioned, virtualizer]);
 
   // 맨 위 근처의 행이 보이면 이전 대화를 불러온다. (불러온 뒤에도 여전히 보이면 다시 트리거)
   const firstVisibleIndex = virtualItems[0]?.index;

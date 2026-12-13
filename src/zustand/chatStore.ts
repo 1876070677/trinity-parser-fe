@@ -18,6 +18,9 @@ const SINCE_MAX_PAGES = 10;
 const ACK_TIMEOUT_MS = 10_000;
 /** 시간 초과 실패 메시지와 서버 메시지를 같은 것으로 볼 수 있는 시간 차 (클라이언트·서버 시계 오차 포함) */
 const RECONCILE_WINDOW_MS = 60_000;
+/** 채팅창이 닫혀 있는 동안 메시지가 이보다 많아지면 최근 TRIM_KEEP 개만 남긴다. (오래 켜둘 때 메모리 누적 방지) */
+const TRIM_THRESHOLD = 300;
+const TRIM_KEEP = 50;
 
 // 소켓 인스턴스와 내 메시지 판별용 집합은 렌더링과 무관하므로 스토어 밖에 둔다.
 let socket: ChatSocket | null = null;
@@ -123,6 +126,11 @@ interface ChatState {
   isLoadingHistory: boolean;
   /** 첫 history 조회가 끝났는지 */
   isHistoryReady: boolean;
+  /**
+   * 닫혀 있는 동안 오래된 메시지를 정리했다. 잘라낸 지점의 커서는 만들 수 없으므로,
+   * 다음에 열 때 최신 페이지를 다시 받아 이전 대화 커서를 되살린다.
+   */
+  needsResync: boolean;
   /** 서버 error 이벤트/연결 실패 사유 */
   errorMessage: string | null;
 }
@@ -153,6 +161,7 @@ const initialState: ChatState = {
   nextCursor: null,
   isLoadingHistory: false,
   isHistoryReady: false,
+  needsResync: false,
   errorMessage: null,
 };
 
@@ -173,6 +182,7 @@ export const useChatStore = create<ChatState & ChatActions>()((set, get) => {
         hasNextPage: meta.hasNextPage,
         nextCursor: meta.nextCursor,
         isHistoryReady: true,
+        needsResync: false,
       }));
     } catch {
       // 첫 화면 구성 실패는 치명적이지 않다. 실시간 메시지는 계속 받는다.
@@ -251,7 +261,12 @@ export const useChatStore = create<ChatState & ChatActions>()((set, get) => {
   return {
     ...initialState,
 
-    open: () => set({ isOpen: true, unreadCount: 0 }),
+    open: () => {
+      set({ isOpen: true, unreadCount: 0 });
+      // 닫혀 있는 동안 정리했다면 최신 페이지를 받아 위로 스크롤할 커서를 되살린다.
+      // 남겨 둔 최근 메시지는 그대로 보여 주고 뒤에서 합치므로 로딩 화면은 뜨지 않는다.
+      if (get().needsResync && socket?.connected) void loadLatest(socket);
+    },
     close: () => set({ isOpen: false }),
     toggle: () => (get().isOpen ? get().close() : get().open()),
 
@@ -267,6 +282,8 @@ export const useChatStore = create<ChatState & ChatActions>()((set, get) => {
         const { messages, isHistoryReady } = get();
         const lastMessageId = messages[messages.length - 1]?.id;
         void (isHistoryReady && lastMessageId ? loadSince(s, lastMessageId) : loadLatest(s));
+        // 끊겨 있는 동안 채팅창을 열었다면 정리 후 커서 복구를 여기서 마저 한다.
+        if (get().isOpen && get().needsResync) void loadLatest(s);
       });
 
       s.on('session', ({ displayId }) => {
@@ -377,4 +394,17 @@ export const useChatStore = create<ChatState & ChatActions>()((set, get) => {
 
     removeMessage: (id) => set((state) => ({ pending: state.pending.filter((m) => m.id !== id) })),
   };
+});
+
+// 메시지가 늘어나는 경로(실시간 수신, 재연결 후 채우기, 이전 대화, 전송 ack, 채팅창 닫기)가 여러 곳이라
+// 상태가 바뀔 때마다 한 곳에서 검사한다. 열려 있을 때는 보고 있는 대화가 사라지지 않도록 건드리지 않는다.
+useChatStore.subscribe((state) => {
+  if (state.isOpen || state.messages.length <= TRIM_THRESHOLD) return;
+  useChatStore.setState({
+    messages: state.messages.slice(-TRIM_KEEP),
+    // 더 이전 대화는 있지만 커서가 없다 → 열 때까지 불러오기를 막고(nextCursor null), 7일 보관 안내도 띄우지 않는다.
+    hasNextPage: true,
+    nextCursor: null,
+    needsResync: true,
+  });
 });

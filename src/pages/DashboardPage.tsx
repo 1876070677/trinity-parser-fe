@@ -4,6 +4,7 @@ import { BookOpen, Award, MessageSquare, HelpCircle, type LucideProps } from 'lu
 import CourseList from '@/pages/views/CourseList';
 import Grades from '@/pages/views/Grades';
 import Guestbook from '@/pages/views/Guestbook';
+import MobileGuestbook from '@/pages/mobile/MobileGuestbook';
 import FAQ from '@/pages/views/FAQ';
 import NoticeBanner from '@/pages/views/NoticeBanner';
 import { cn } from '@/lib/utils';
@@ -13,7 +14,8 @@ type TabId = 'courses' | 'grades' | 'guestbook' | 'faq';
 const TABS: { id: TabId; label: string; icon: ComponentType<LucideProps>; view: ReactNode }[] = [
   { id: 'courses', label: '수강 과목', icon: BookOpen, view: <CourseList /> },
   { id: 'grades', label: '성적', icon: Award, view: <Grades /> },
-  { id: 'guestbook', label: '방명록', icon: MessageSquare, view: <Guestbook /> },
+  // 모바일 탭 전용 목록이므로 방명록은 페이지 스크롤 기준 가상화를 쓰는 모바일 버전을 넣는다.
+  { id: 'guestbook', label: '방명록', icon: MessageSquare, view: <MobileGuestbook /> },
   { id: 'faq', label: 'FAQ', icon: HelpCircle, view: <FAQ /> },
 ];
 

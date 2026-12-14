@@ -31,8 +31,12 @@ interface ThemeStore {
   toggleTheme: () => void;
 }
 
+const initialTheme: Theme = readSaved() ?? systemTheme();
+// public/theme-init.js 가 먼저 적용하지만, 그 파일을 받지 못했을 때도 화면과 상태가 어긋나지 않도록 한 번 더 맞춘다.
+applyTheme(initialTheme);
+
 export const useThemeStore = create<ThemeStore>()((set, get) => ({
-  theme: readSaved() ?? systemTheme(),
+  theme: initialTheme,
   isExplicit: readSaved() !== null,
   toggleTheme: () => {
     const next: Theme = get().theme === 'dark' ? 'light' : 'dark';

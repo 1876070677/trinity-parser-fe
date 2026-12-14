@@ -2,6 +2,8 @@ import ReactDOM from 'react-dom/client'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClient } from './lib/queryClient'
 import { setupPwa } from './lib/pwa'
+// 저장된 테마(또는 기기 다크모드 설정)를 첫 화면 전에 적용한다. 로그인 화면처럼 토글이 늦게 불러와지는 화면에서도 맞도록 여기서 불러온다.
+import './lib/theme'
 import { installDemoFetch } from './lib/demo'
 import './index.css'
 import App from './App.tsx'

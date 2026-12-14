@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { User, RefreshCw, Trash2 } from 'lucide-react';
+import { User, RefreshCw, Trash2, Star, X } from 'lucide-react';
 
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -7,10 +7,11 @@ import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip
 import { useUserInfo } from '@/reactQuery/userQuery';
 import { useSubjectInfo } from '@/reactQuery/parsingQuery';
 import { useParsingStore } from '@/zustand/parsingStore';
+import { favoriteKey, useFavoriteStore, type FavoriteSubject } from '@/zustand/favoriteStore';
 import { SubjectInfoParams, SubjectInfoResponse } from '@/common/types/parsing';
 import { UserInfo } from '@/common/types/user';
 
-const subjectKey = (sujtNo: string, classNo: string) => `${sujtNo}-${classNo}`;
+const subjectKey = favoriteKey;
 
 const buildParams = (userInfo: UserInfo, sujtNo: string, classNo: string): SubjectInfoParams => ({
   sujtNo,
@@ -23,11 +24,13 @@ const buildParams = (userInfo: UserInfo, sujtNo: string, classNo: string): Subje
 interface CourseCardProps {
   subject: SubjectInfoResponse;
   isRefreshing: boolean;
+  isFavorite: boolean;
   onRefresh: () => void;
   onRemove: () => void;
+  onToggleFavorite: () => void;
 }
 
-function CourseCard({ subject, isRefreshing, onRefresh, onRemove }: CourseCardProps) {
+function CourseCard({ subject, isRefreshing, isFavorite, onRefresh, onRemove, onToggleFavorite }: CourseCardProps) {
   const applied = parseInt(subject.tlsnAplyRcnt || '0', 10);
   const limit = parseInt(subject.tlsnLmtRcnt || '0', 10);
   const extra = parseInt(subject.extraCnt || '0', 10);
@@ -55,6 +58,19 @@ function CourseCard({ subject, isRefreshing, onRefresh, onRemove }: CourseCardPr
 
         {/* Actions */}
         <div className="flex items-center gap-1.5">
+          <Tooltip>
+            <TooltipTrigger
+              onClick={onToggleFavorite}
+              aria-pressed={isFavorite}
+              aria-label={isFavorite ? '즐겨찾기 해제' : '즐겨찾기 추가'}
+              className={`w-8 h-8 rounded-lg bg-white border border-gray-200/60 shadow-2xs flex items-center justify-center active:scale-95 transition-all ${
+                isFavorite ? 'text-amber-400 hover:bg-amber-50' : 'text-gray-500 hover:text-amber-400 hover:bg-amber-50'
+              }`}
+            >
+              <Star className={`w-3.5 h-3.5 ${isFavorite ? 'fill-amber-400' : ''}`} />
+            </TooltipTrigger>
+            <TooltipContent>{isFavorite ? '즐겨찾기 해제' : '즐겨찾기'}</TooltipContent>
+          </Tooltip>
           <Tooltip>
             <TooltipTrigger
               onClick={onRefresh}
@@ -123,17 +139,138 @@ function CourseCard({ subject, isRefreshing, onRefresh, onRemove }: CourseCardPr
   );
 }
 
+interface FavoritePanelProps {
+  favorites: FavoriteSubject[];
+  loadingKeys: Set<string>;
+  onLookup: (favorite: FavoriteSubject) => void;
+  onLookupAll: () => void;
+  onRemove: (favorite: FavoriteSubject) => void;
+}
+
+/** 저장해 둔 관심 과목. 누르면 바로 여석을 조회한다. */
+function FavoritePanel({ favorites, loadingKeys, onLookup, onLookupAll, onRemove }: FavoritePanelProps) {
+  const isLoadingAll = loadingKeys.size > 0;
+
+  return (
+    <section aria-label="즐겨찾기한 과목" className="bg-sub-background border border-black/[0.04] rounded-2xl p-3 space-y-2.5">
+      <div className="flex items-center justify-between px-0.5">
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-700">
+          <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
+          관심 과목
+          <span className="text-gray-400 font-medium">{favorites.length}</span>
+        </div>
+        <button
+          type="button"
+          onClick={onLookupAll}
+          disabled={isLoadingAll}
+          className="flex items-center gap-1 text-[11px] font-semibold text-gray-600 hover:text-gray-900 px-2 py-1 rounded-lg hover:bg-white transition-colors disabled:opacity-40 cursor-pointer"
+        >
+          <RefreshCw className={`w-3 h-3 ${isLoadingAll ? 'animate-spin' : ''}`} />
+          모두 조회
+        </button>
+      </div>
+      <ul className="flex flex-wrap gap-1.5">
+        {favorites.map((favorite) => {
+          const key = subjectKey(favorite.sujtNo, favorite.classNo);
+          const isLoading = loadingKeys.has(key);
+          return (
+            <li
+              key={key}
+              className="flex items-center bg-white border border-gray-200/60 rounded-xl shadow-2xs overflow-hidden"
+            >
+              <button
+                type="button"
+                onClick={() => onLookup(favorite)}
+                disabled={isLoading}
+                title={`${favorite.sbjtKorNm} 여석 조회`}
+                className="flex items-center gap-1.5 pl-2.5 pr-1.5 py-1.5 text-[11px] font-semibold text-gray-800 hover:bg-gray-50 transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {isLoading && <RefreshCw className="w-3 h-3 animate-spin" />}
+                <span className="max-w-[9rem] truncate">{favorite.sbjtKorNm}</span>
+                <span className="font-mono font-medium text-gray-400">
+                  {favorite.sujtNo}-{favorite.classNo}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onRemove(favorite)}
+                aria-label={`${favorite.sbjtKorNm} 즐겨찾기 해제`}
+                className="px-1.5 py-1.5 text-gray-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 function CourseList() {
   // state.
   const [sujtNo, setSujtNo] = useState('');
   const [classNo, setClassNo] = useState('');
   const [refreshingKey, setRefreshingKey] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [favoriteLoadingKeys, setFavoriteLoadingKeys] = useState<Set<string>>(new Set());
   const { subjects, removeSubject } = useParsingStore();
+  const { favorites, toggleFavorite, removeFavorite } = useFavoriteStore();
 
   // query.
   const { data: userInfo } = useUserInfo();
-  const { mutate, isPending } = useSubjectInfo();
+  const { mutate, mutateAsync, isPending } = useSubjectInfo();
+
+  // 즐겨찾기한 과목을 목록 맨 위로 올린다(즐겨찾기한 순서 유지).
+  const favoriteOrder = new Map(favorites.map((f, idx) => [subjectKey(f.sujtNo, f.classNo), idx]));
+  const sortedSubjects = [...subjects].sort((a, b) => {
+    const ai = favoriteOrder.get(subjectKey(a.sujtNo, a.classNo)) ?? Infinity;
+    const bi = favoriteOrder.get(subjectKey(b.sujtNo, b.classNo)) ?? Infinity;
+    return ai === bi ? 0 : ai < bi ? -1 : 1;
+  });
+
+  const setFavoriteLoading = (key: string, loading: boolean) =>
+    setFavoriteLoadingKeys((prev) => {
+      const next = new Set(prev);
+      if (loading) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+
+  // 즐겨찾기 조회. 결과는 useSubjectInfo 의 onSuccess 가 목록에 넣는다(이미 있으면 수치만 갱신).
+  const lookupFavorite = async (favorite: FavoriteSubject) => {
+    if (!userInfo) {
+      setErrorMessage('사용자 정보를 불러오는 중입니다.');
+      return false;
+    }
+    const key = subjectKey(favorite.sujtNo, favorite.classNo);
+    setFavoriteLoading(key, true);
+    try {
+      await mutateAsync(buildParams(userInfo, favorite.sujtNo, favorite.classNo));
+      return true;
+    } catch {
+      return false;
+    } finally {
+      setFavoriteLoading(key, false);
+    }
+  };
+
+  const handleLookupFavorite = async (favorite: FavoriteSubject) => {
+    setErrorMessage(null);
+    const ok = await lookupFavorite(favorite);
+    if (!ok && userInfo) setErrorMessage(`${favorite.sbjtKorNm} 조회에 실패했습니다.`);
+  };
+
+  const handleLookupAllFavorites = async () => {
+    setErrorMessage(null);
+    if (!userInfo) {
+      setErrorMessage('사용자 정보를 불러오는 중입니다.');
+      return;
+    }
+    const results = await Promise.all(favorites.map(lookupFavorite));
+    const failed = results.filter((ok) => !ok).length;
+    if (failed > 0) setErrorMessage(`관심 과목 ${failed}개를 조회하지 못했습니다.`);
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -194,6 +331,16 @@ function CourseList() {
         )}
       </form>
 
+      {favorites.length > 0 && (
+        <FavoritePanel
+          favorites={favorites}
+          loadingKeys={favoriteLoadingKeys}
+          onLookup={handleLookupFavorite}
+          onLookupAll={handleLookupAllFavorites}
+          onRemove={(favorite) => removeFavorite(favorite.sujtNo, favorite.classNo)}
+        />
+      )}
+
       {/* Course Cards List */}
       <div className="space-y-3">
         {subjects.length === 0 ? (
@@ -205,15 +352,20 @@ function CourseList() {
             <p className="text-xs text-gray-400 mt-1">
               과목 코드와 분반을 입력해 실시간 여석을 확인해보세요.
             </p>
+            <p className="text-[11px] text-gray-400 mt-0.5">
+              <Star className="inline w-3 h-3 -mt-0.5" /> 를 누르면 관심 과목으로 저장돼 다음 방문에도 바로 조회할 수 있어요.
+            </p>
           </div>
         ) : (
-          subjects.map((subject) => {
+          sortedSubjects.map((subject) => {
             const key = subjectKey(subject.sujtNo, subject.classNo);
             return (
               <CourseCard
                 key={key}
                 subject={subject}
-                isRefreshing={refreshingKey === key}
+                isRefreshing={refreshingKey === key || favoriteLoadingKeys.has(key)}
+                isFavorite={favoriteOrder.has(key)}
+                onToggleFavorite={() => toggleFavorite(subject)}
                 onRefresh={() => handleRefresh(subject.sujtNo, subject.classNo)}
                 onRemove={() => removeSubject(subject.sujtNo, subject.classNo)}
               />

@@ -26,7 +26,7 @@ function ArticleCard() {
       <div className="group bg-white border border-gray-200 rounded-xl overflow-hidden hover:shadow-lg hover:border-blue-300 transition-all duration-300">
         <div className="flex items-stretch">
           <div className="flex-shrink-0 w-24 bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center">
-            <Newspaper className="w-10 h-10 text-white" />
+            <Newspaper className="w-10 h-10 text-[#fff]" />
           </div>
           <div className="flex-1 p-4">
             <div className="flex items-center gap-2 text-xs text-gray-500 mb-1">

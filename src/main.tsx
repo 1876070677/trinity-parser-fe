@@ -1,6 +1,8 @@
 import ReactDOM from 'react-dom/client'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClient } from './lib/queryClient'
+import { setupPwa } from './lib/pwa'
+import { installDemoFetch } from './lib/demo'
 import './index.css'
 import App from './App.tsx'
 
@@ -16,6 +18,12 @@ window.addEventListener('vite:preloadError', (event) => {
   sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()))
   window.location.reload()
 })
+
+// 홈 화면 설치(PWA): 설치 이벤트를 받아 두고, 배포 빌드에서 서비스 워커를 등록한다.
+setupPwa()
+
+// 데모 모드(계정 없이 체험)일 때 API 요청에 예시 데이터로 답한다. 데모가 아니면 요청을 건드리지 않는다.
+installDemoFetch()
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <QueryClientProvider client={queryClient}>

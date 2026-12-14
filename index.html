@@ -1,10 +1,32 @@
 <!doctype html>
-<html lang="en">
+<html lang="ko">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/logo.png" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Trinity Parser</title>
+    <meta name="description" content="가톨릭대학교 수강신청 도우미 - 실시간 여석 조회, 성적 확인, 목표 평점 계산" />
+
+    <!-- PWA: 홈 화면 설치 -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#F5F5F7" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="트리니티 파서" />
+
+    <!-- 다크모드: 화면을 그리기 전에 테마를 정해 깜빡임(흰 화면 → 검은 화면)을 막는다. src/lib/theme.ts 와 같은 키를 쓴다. -->
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('theme');
+          var dark = saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (dark) document.documentElement.classList.add('dark');
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#0B0B0D' : '#F5F5F7');
+        } catch (e) {}
+      })();
+    </script>
 
     <!-- google font -->
     <link rel="preconnect" href="https://fonts.googleapis.com">

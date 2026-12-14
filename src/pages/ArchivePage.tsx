@@ -76,7 +76,7 @@ function ArchivePage() {
                       href={currentSite.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 text-[#fff] rounded-lg hover:bg-blue-700 transition-colors text-sm"
                     >
                       사이트 방문
                       <ExternalLink className="w-3.5 h-3.5" />

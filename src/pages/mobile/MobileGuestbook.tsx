@@ -17,7 +17,9 @@ function useDocumentOffsetTop(ref: React.RefObject<HTMLElement>, isMounted: bool
   useLayoutEffect(() => {
     const measure = () => {
       const el = ref.current;
-      if (el) setOffsetTop(el.getBoundingClientRect().top + window.scrollY);
+      // body 기준으로 잰다. 채팅창이 열려 body 를 고정(top: -스크롤)해 둔 동안에도 같은 값이 나온다.
+      // (window.scrollY 기준이면 그동안 0 이 되어 값이 틀어지고, 닫은 뒤 목록 위치가 어긋난다)
+      if (el) setOffsetTop(el.getBoundingClientRect().top - document.body.getBoundingClientRect().top);
     };
     measure();
     const observer = new ResizeObserver(measure);

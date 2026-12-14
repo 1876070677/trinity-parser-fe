@@ -1,11 +1,14 @@
 import { Suspense, useState, type ComponentType } from 'react';
 import { Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { BookOpen, FolderOpen, LogOut, Menu, Users, X, type LucideProps } from 'lucide-react';
+import { BookOpen, FlaskConical, FolderOpen, LogOut, Menu, Users, X, type LucideProps } from 'lucide-react';
 
 import ChatWidget from '@/components/chat/ChatWidget';
+import InstallAppButton from '@/components/InstallAppButton';
+import ThemeToggle from '@/components/ThemeToggle';
 import PageErrorBoundary from '@/components/PageErrorBoundary';
 import PageLoading from '@/components/PageLoading';
 import { useLogout, useUserInfo } from '@/reactQuery/userQuery';
+import { DEMO_SUBJECTS, exitDemoMode, isDemoMode } from '@/lib/demo';
 
 const NAV_ITEMS: { to: string; label: string; icon: ComponentType<LucideProps> }[] = [
   { to: '/dashboard', label: '대시보드', icon: BookOpen },
@@ -22,6 +25,8 @@ function MainLayout() {
 
   // state.
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  // 데모 여부는 로그인 화면에서 정해져 들어오므로 레이아웃이 떠 있는 동안 바뀌지 않는다.
+  const [isDemo] = useState(isDemoMode);
 
   // query.
   const { data: userInfo } = useUserInfo();
@@ -29,7 +34,10 @@ function MainLayout() {
 
   const handleLogout = () => {
     logout(undefined, {
-      onSettled: () => navigate('/'),
+      onSettled: () => {
+        exitDemoMode();
+        navigate('/');
+      },
     });
   };
 
@@ -63,6 +71,9 @@ function MainLayout() {
             </div>
 
             <div className="flex items-center gap-2">
+              <InstallAppButton />
+              <ThemeToggle />
+
               {/* Mobile Menu Toggle */}
               <button
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
@@ -105,6 +116,29 @@ function MainLayout() {
         )}
       </header>
 
+      {isDemo && (
+        <div role="status" className="bg-amber-50 border-b border-amber-100 text-amber-800">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+            <span className="flex items-center gap-1.5 font-bold">
+              <FlaskConical className="w-3.5 h-3.5" />
+              데모 모드
+            </span>
+            <span>예시 데이터입니다. 조회해 볼 수 있는 과목 코드:</span>
+            <span className="font-mono font-semibold">
+              {DEMO_SUBJECTS.map((s) => s.sujtNo).join(' · ')}
+            </span>
+            <span className="text-amber-800/70">(분반은 아무 값이나)</span>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="ml-auto font-semibold underline underline-offset-2 hover:opacity-70 cursor-pointer"
+            >
+              데모 종료
+            </button>
+          </div>
+        </div>
+      )}
+
       <main className="flex-1 flex flex-col min-h-0">
         {/* 페이지 코드를 받는 동안 헤더·채팅은 그대로 두고 본문만 로딩으로 바꾼다.
             불러오기에 실패하면 본문만 안내 화면으로 바꾸고, 다른 페이지로 이동하면(key) 다시 시도한다. */}
@@ -115,7 +149,8 @@ function MainLayout() {
         </PageErrorBoundary>
       </main>
 
-      <ChatWidget />
+      {/* 채팅은 실제 사용자들과 이어지므로 데모에서는 숨긴다. */}
+      {!isDemo && <ChatWidget />}
     </div>
   );
 }

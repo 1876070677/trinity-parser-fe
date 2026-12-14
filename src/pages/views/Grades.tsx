@@ -36,7 +36,7 @@ function Grades() {
 
   if (!grades || grades.length === 0) {
     return (
-      <div className="p-8 text-center bg-[#F9F9FB] rounded-2xl">
+      <div className="p-8 text-center bg-sub-background rounded-2xl">
         <p className="text-xs text-gray-400">조회된 성적 정보가 없습니다.</p>
       </div>
     );

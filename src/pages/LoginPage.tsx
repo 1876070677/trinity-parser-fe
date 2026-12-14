@@ -1,12 +1,15 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { GraduationCap, ArrowRight } from "lucide-react";
+import { GraduationCap, ArrowRight, PlayCircle } from "lucide-react";
 
 import { useLogin } from "@/reactQuery/userQuery";
 import { useLoginCount } from "@/reactQuery/managementQuery";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import ThemeToggle from "@/components/ThemeToggle";
+import { enterDemoMode, exitDemoMode } from "@/lib/demo";
+import { queryClient } from "@/lib/queryClient";
 
 function LoginPage() {
   const navigate = useNavigate();
@@ -51,10 +54,19 @@ function LoginPage() {
     return () => cancelAnimationFrame(animationFrameId);
   }, [loginCount]);
 
+  const handleDemo = () => {
+    enterDemoMode();
+    // 이전에 받아 둔 실제 계정 정보가 데모 화면에 섞이지 않게 비운다.
+    queryClient.clear();
+    navigate('/dashboard');
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
-    
+    // 데모를 보다가 실제 계정으로 로그인하면 데모 응답이 섞이지 않도록 끈다.
+    exitDemoMode();
+
     loginMutation.mutate(
       { id, password },
       {
@@ -69,7 +81,8 @@ function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-main-background flex flex-col items-center justify-center p-4 selection:bg-gray-900 selection:text-white">
+    <div className="relative min-h-screen bg-main-background flex flex-col items-center justify-center p-4 selection:bg-gray-900 selection:text-white">
+      <ThemeToggle className="absolute top-4 right-4 bg-white" />
       <div className="max-w-[400px] w-full">
         {/* Main Elevated White Card */}
         <div className="bg-white rounded-3xl p-8 sm:p-10 shadow-[0_4px_28px_rgba(0,0,0,0.04)] space-y-6">
@@ -143,6 +156,26 @@ function LoginPage() {
               {!loginMutation.isPending && <ArrowRight className="w-4 h-4" />}
             </Button>
           </form>
+
+          {/* Demo Mode: 트리니티 계정 없이 예시 데이터로 체험 */}
+          <div className="space-y-2">
+            <div className="flex items-center gap-3 text-[11px] text-gray-400">
+              <div className="flex-1 h-px bg-gray-200" />
+              계정이 없다면
+              <div className="flex-1 h-px bg-gray-200" />
+            </div>
+            <button
+              type="button"
+              onClick={handleDemo}
+              className="w-full h-11 rounded-xl border border-gray-200 bg-white text-sm font-semibold text-gray-800 hover:bg-gray-50 active:scale-95 transition-all duration-200 cursor-pointer flex items-center justify-center gap-2"
+            >
+              <PlayCircle className="w-4 h-4" />
+              데모로 둘러보기
+            </button>
+            <p className="text-[11px] text-gray-400 text-center">
+              예시 데이터로 체험해요. 데모에서 쓴 글은 서버에 올라가지 않아요.
+            </p>
+          </div>
 
           {/* Footer Note */}
           <div className="pt-2 text-center">

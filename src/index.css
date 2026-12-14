@@ -126,6 +126,55 @@ body {
   --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.551 0.027 264.364);
+
+  /* 다크모드 팔레트 재배치.
+     화면 대부분이 bg-white · text-gray-900 같은 Tailwind 기본 색으로 짜여 있어, 컴포넌트마다 dark: 를 붙이는 대신
+     그 색 변수 자체를 어두운 값으로 바꾼다. 흰색↔검정, 회색 단계를 뒤집으므로
+     '흰 카드 + 진한 글씨', '진한 버튼 + 흰 글씨' 같은 대비가 그대로 유지된다.
+     (색이 있는 배경 위의 흰 글씨는 text-[#fff] 로 고정해 이 재배치의 영향을 받지 않게 했다) */
+  color-scheme: dark;
+  --main-background: #0B0B0D;
+  --main-foreground: #F2F2F5;
+  --sub-background: #232327;
+
+  --color-white: #18181B;
+  --color-black: #FFFFFF;
+  --color-gray-50: #26262B;
+  --color-gray-100: #2C2C31;
+  --color-gray-200: #3A3A40;
+  --color-gray-300: #4A4A51;
+  --color-gray-400: #7D7D86;
+  --color-gray-500: #9B9BA3;
+  --color-gray-600: #B5B5BC;
+  --color-gray-700: #CFCFD5;
+  --color-gray-800: #E4E4E8;
+  --color-gray-900: #F2F2F5;
+  --color-gray-950: #FAFAFA;
+
+  /* 옅은 강조 배경(경고·오류·선택)은 어두운 색조로, 그 위 글씨는 밝게 */
+  --color-rose-50: oklch(0.27 0.05 15);
+  --color-rose-100: oklch(0.31 0.07 15);
+  --color-rose-200: oklch(0.42 0.1 15);
+  --color-rose-600: oklch(0.74 0.16 15);
+  --color-rose-700: oklch(0.8 0.13 15);
+  --color-blue-50: oklch(0.27 0.05 260);
+  --color-blue-100: oklch(0.31 0.07 260);
+  --color-blue-700: oklch(0.78 0.12 260);
+  --color-amber-50: oklch(0.29 0.05 80);
+  --color-amber-100: oklch(0.34 0.06 80);
+  --color-amber-800: oklch(0.86 0.12 85);
+}
+
+/* 테마를 바꿀 때 배경·글씨가 부드럽게 넘어가도록 */
+html {
+  transition: background-color 0.2s ease;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+}
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.32);
 }
 
 @layer base {

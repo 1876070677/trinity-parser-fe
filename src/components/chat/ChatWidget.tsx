@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type RefObject } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
 import { ChevronDown, LogIn, MessagesSquare, WifiOff, X } from 'lucide-react';
@@ -11,6 +11,75 @@ import { cn } from '@/lib/utils';
 import { useChatStore } from '@/zustand/chatStore';
 
 const MOBILE_QUERY = '(max-width: 767px)';
+/** 화면에 보이는 높이가 레이아웃 높이보다 이만큼 이상 작으면 키보드가 올라온 것으로 본다. */
+const KEYBOARD_MIN_HEIGHT_PX = 120;
+
+const subscribeMobileQuery = (onChange: () => void) => {
+  const mql = window.matchMedia(MOBILE_QUERY);
+  mql.addEventListener('change', onChange);
+  return () => mql.removeEventListener('change', onChange);
+};
+
+/** 모바일 전체 화면 모드인지 (화면 회전·창 크기 변경을 따라간다) */
+const useIsMobile = () => useSyncExternalStore(subscribeMobileQuery, () => window.matchMedia(MOBILE_QUERY).matches);
+
+/**
+ * 모바일 키보드는 "화면에 보이는 영역"(visual viewport)만 줄이고, fixed·100dvh 의 기준인 레이아웃 영역은 그대로 둔다.
+ * 그래서 키보드가 올라오면 브라우저가 화면을 밀어 올리고, 패널 아래로 뒤쪽 페이지가 드러난다.
+ * 패널의 위치·높이를 보이는 영역에 직접 맞춘다. (매 프레임 바뀔 수 있어 리렌더링 없이 style 을 바로 고친다)
+ */
+function useFitToVisualViewport(ref: RefObject<HTMLElement>, enabled: boolean) {
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const vv = window.visualViewport;
+    if (!enabled || !el || !vv) return;
+
+    const update = () => {
+      el.style.top = `${vv.offsetTop}px`;
+      el.style.height = `${vv.height}px`;
+      // 키보드가 올라와 있으면 홈 인디케이터용 아래 여백은 키보드 위 빈 줄이 될 뿐이라 없앤다.
+      const isKeyboardOpen = document.documentElement.clientHeight - vv.height > KEYBOARD_MIN_HEIGHT_PX;
+      el.style.paddingBottom = isKeyboardOpen ? '0px' : '';
+    };
+
+    update();
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    return () => {
+      vv.removeEventListener('resize', update);
+      vv.removeEventListener('scroll', update);
+      el.style.top = '';
+      el.style.height = '';
+      el.style.paddingBottom = '';
+    };
+  }, [ref, enabled]);
+}
+
+/**
+ * 모바일 전체 화면일 때 뒤쪽 페이지 스크롤 잠금.
+ * iOS Safari 는 body 의 overflow: hidden 만으로는 스크롤이 막히지 않으므로 body 자체를 고정하고,
+ * 닫을 때 원래 스크롤 위치로 되돌린다.
+ */
+function useLockBodyScroll(enabled: boolean) {
+  useLayoutEffect(() => {
+    if (!enabled) return;
+    const { body } = document;
+    const scrollY = window.scrollY;
+    const prevStyle = body.getAttribute('style');
+    Object.assign(body.style, {
+      position: 'fixed',
+      top: `-${scrollY}px`,
+      left: '0',
+      right: '0',
+      overflow: 'hidden',
+    });
+    return () => {
+      if (prevStyle === null) body.removeAttribute('style');
+      else body.setAttribute('style', prevStyle);
+      window.scrollTo(0, scrollY);
+    };
+  }, [enabled]);
+}
 
 interface ChatStatusLineProps {
   status: ChatConnectionStatus;
@@ -48,6 +117,9 @@ function ChatStatusLine({ status, onlineCount, myDisplayId }: ChatStatusLineProp
 
 function ChatPanel() {
   const navigate = useNavigate();
+  const panelRef = useRef<HTMLElement>(null);
+  const isMobile = useIsMobile();
+  useFitToVisualViewport(panelRef, isMobile);
   const {
     status,
     myDisplayId,
@@ -86,12 +158,13 @@ function ChatPanel() {
 
   return (
     <section
+      ref={panelRef}
       role="dialog"
       aria-label="실시간 채팅"
       className={cn(
         'fixed z-50 flex flex-col bg-white overflow-hidden',
-        // Mobile: 전체 화면 시트
-        'inset-0 h-[100dvh] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]',
+        // Mobile: 전체 화면 시트 (top·height 는 useFitToVisualViewport 가 키보드에 맞춰 고친다. 100dvh 는 그 전 기본값)
+        'inset-x-0 top-0 h-[100dvh] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]',
         'animate-in fade-in-0 slide-in-from-bottom-8 duration-200',
         // Desktop: 우측 하단 플로팅 카드
         'md:inset-auto md:right-6 md:bottom-24 md:w-[380px] md:h-[min(640px,calc(100dvh-8rem))] md:p-0',
@@ -196,7 +269,7 @@ function ChatLauncher() {
           />
         </span>
         {!isOpen && unreadCount > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 min-w-5 h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-main-background">
+          <span className="absolute -top-0.5 -right-0.5 min-w-5 h-5 px-1.5 rounded-full bg-rose-500 text-[#fff] text-[10px] font-bold flex items-center justify-center ring-2 ring-main-background">
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
@@ -211,6 +284,7 @@ function ChatWidget() {
   const close = useChatStore((s) => s.close);
   const connect = useChatStore((s) => s.connect);
   const disconnect = useChatStore((s) => s.disconnect);
+  const isMobile = useIsMobile();
 
   // 로그인 레이아웃에 있는 동안만 연결한다. (로그아웃 → 언마운트 시 연결 종료 및 대화 초기화)
   useEffect(() => {
@@ -228,15 +302,7 @@ function ChatWidget() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen, close]);
 
-  // 모바일 전체 화면일 때 뒤쪽 페이지 스크롤 잠금
-  useEffect(() => {
-    if (!isOpen || !window.matchMedia(MOBILE_QUERY).matches) return;
-    const { overflow } = document.body.style;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = overflow;
-    };
-  }, [isOpen]);
+  useLockBodyScroll(isOpen && isMobile);
 
   return (
     <>

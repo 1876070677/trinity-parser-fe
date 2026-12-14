@@ -1,19 +1,22 @@
 import { useState, type ComponentType, type ReactNode } from 'react';
-import { BookOpen, Award, MessageSquare, HelpCircle, type LucideProps } from 'lucide-react';
+import { BookOpen, Award, MessageSquare, HelpCircle, Calculator, type LucideProps } from 'lucide-react';
 
 import CourseList from '@/pages/views/CourseList';
 import Grades from '@/pages/views/Grades';
 import Guestbook from '@/pages/views/Guestbook';
 import MobileGuestbook from '@/pages/mobile/MobileGuestbook';
 import FAQ from '@/pages/views/FAQ';
+import GpaCalculator from '@/pages/views/GpaCalculator';
 import NoticeBanner from '@/pages/views/NoticeBanner';
 import { cn } from '@/lib/utils';
+import { isDemoMode } from '@/lib/demo';
 
-type TabId = 'courses' | 'grades' | 'guestbook' | 'faq';
+type TabId = 'courses' | 'grades' | 'gpa' | 'guestbook' | 'faq';
 
 const TABS: { id: TabId; label: string; icon: ComponentType<LucideProps>; view: ReactNode }[] = [
   { id: 'courses', label: '수강 과목', icon: BookOpen, view: <CourseList /> },
   { id: 'grades', label: '성적', icon: Award, view: <Grades /> },
+  { id: 'gpa', label: '목표 평점', icon: Calculator, view: <GpaCalculator /> },
   // 모바일 탭 전용 목록이므로 방명록은 페이지 스크롤 기준 가상화를 쓰는 모바일 버전을 넣는다.
   { id: 'guestbook', label: '방명록', icon: MessageSquare, view: <MobileGuestbook /> },
   { id: 'faq', label: 'FAQ', icon: HelpCircle, view: <FAQ /> },
@@ -55,11 +58,13 @@ function SectionCard({ icon: Icon, title, badge, className, bodyClassName, child
 function DashboardPage() {
   // state.
   const [activeTab, setActiveTab] = useState<TabId>('courses');
+  // 공지는 실제 서비스 이용자를 위한 안내이므로 데모에서는 보여 주지 않는다.
+  const [isDemo] = useState(isDemoMode);
   const activeView = TABS.find((tab) => tab.id === activeTab)?.view;
 
   return (
     <div className="flex-1 flex flex-col bg-main-background">
-      <NoticeBanner />
+      {!isDemo && <NoticeBanner />}
 
       {/* Mobile Tab Bar */}
       <nav className="md:hidden shrink-0 px-4 pt-2">
@@ -117,6 +122,10 @@ function DashboardPage() {
               <Grades />
             </SectionCard>
           </div>
+
+          <SectionCard icon={Calculator} title="목표 평점 계산기" badge="졸업 평점 설계">
+            <GpaCalculator />
+          </SectionCard>
 
           {/* Bottom Row: FAQ Section (Natural height, no inner scroll, all 5 items visible) */}
           <SectionCard icon={HelpCircle} title="자주 묻는 질문 (FAQ)" badge="수강신청 안내">
